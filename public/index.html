@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BFHL — Hierarchy Resolver</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161922;
+    --border: #262b38;
+    --text: #e7e9ee;
+    --muted: #8a90a3;
+    --accent: #5ee0a0;
+    --accent-dim: #2c5b46;
+    --error: #ff6b6b;
+    --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    padding: 32px 16px 80px;
+  }
+
+  .wrap { max-width: 880px; margin: 0 auto; }
+
+  header { margin-bottom: 28px; }
+  header h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+    letter-spacing: -0.02em;
+  }
+  header p { color: var(--muted); font-size: 13px; margin: 0; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    background: #0c0e13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 12px;
+    resize: vertical;
+  }
+  textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+
+  .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
+
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+  button {
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { opacity: 0.88; }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .status { font-size: 12px; color: var(--muted); margin-top: 10px; min-height: 16px; }
+  .status.error { color: var(--error); }
+
+  .section-title {
+    font-size: 13px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 0 0 12px;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .summary-card {
+    background: #0c0e13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .summary-card .num { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .summary-card .label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .tree-card {
+    background: #0c0e13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .tree-card .root-tag {
+    display: inline-block;
+    background: var(--accent-dim);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .tree-card.cycle .root-tag { background: #5b2c2c; color: var(--error); }
+  .tree-card .meta { color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+
+  ul.tree { list-style: none; margin: 0; padding-left: 16px; }
+  ul.tree li {
+    position: relative;
+    padding: 3px 0 3px 14px;
+    border-left: 1px dashed var(--border);
+    font-size: 13px;
+  }
+  ul.tree li:last-child { border-left: 1px dashed transparent; }
+  ul.tree li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 13px;
+    width: 10px;
+    border-top: 1px dashed var(--border);
+  }
+  ul.tree .node-label { color: var(--text); font-weight: 600; }
+
+  .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    background: #0c0e13;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .tag.invalid { color: var(--error); border-color: #5b2c2c; }
+  .tag.dup { color: #e0c45e; border-color: #5b4f2c; }
+
+  pre.raw {
+    background: #0c0e13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 12px;
+    overflow-x: auto;
+    color: var(--muted);
+    max-height: 320px;
+  }
+
+  details summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>BFHL — Hierarchy Resolver</h1>
+    <p>Paste node edges like <code>A-&gt;B</code>, one set per request. Calls <code>POST /bfhl</code>.</p>
+  </header>
+
+  <div class="panel">
+    <label for="input">Node list (JSON array or comma-separated)</label>
+    <textarea id="input">["A->B", "A->C", "B->D", "C->E", "E->F", "X->Y", "Y->Z", "Z->X", "P->Q", "Q->R", "G->H", "G->H", "G->I", "hello", "1->2", "A->"]</textarea>
+    <div class="hint">Accepts either a JSON array of strings, or plain comma-separated values like A-&gt;B, B-&gt;C</div>
+    <div class="row">
+      <button id="submitBtn">Submit</button>
+      <button id="exampleBtn" class="secondary">Load example</button>
+      <button id="clearBtn" class="secondary">Clear</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div id="results"></div>
+
+</div>
+
+<script>
+  const inputEl = document.getElementById("input");
+  const statusEl = document.getElementById("status");
+  const resultsEl = document.getElementById("results");
+  const submitBtn = document.getElementById("submitBtn");
+
+  const EXAMPLE = '["A->B", "A->C", "B->D", "C->E", "E->F", "X->Y", "Y->Z", "Z->X", "P->Q", "Q->R", "G->H", "G->H", "G->I", "hello", "1->2", "A->"]';
+
+  document.getElementById("exampleBtn").addEventListener("click", () => {
+    inputEl.value = EXAMPLE;
+  });
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    inputEl.value = "";
+    resultsEl.innerHTML = "";
+    statusEl.textContent = "";
+    statusEl.classList.remove("error");
+  });
+
+  function parseInput(raw) {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    // Try JSON array first
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) { /* not JSON, fall through */ }
+    // Fallback: comma-separated
+    return trimmed.split(",").map((s) => s.trim());
+  }
+
+  function renderTree(node, treeObj) {
+    const li = document.createElement("li");
+    const children = Object.keys(treeObj);
+    li.innerHTML = '<span class="node-label">' + node + "</span>";
+    if (children.length > 0) {
+      const ul = document.createElement("ul");
+      ul.className = "tree";
+      children.forEach((childKey) => {
+        ul.appendChild(renderTree(childKey, treeObj[childKey]));
+      });
+      li.appendChild(ul);
+    }
+    return li;
+  }
+
+  function renderResults(data) {
+    resultsEl.innerHTML = "";
+
+    // Identity panel
+    const idPanel = document.createElement("div");
+    idPanel.className = "panel";
+    idPanel.innerHTML =
+      '<div class="section-title">Identity</div>' +
+      '<div class="tag-list">' +
+      '<span class="tag">user_id: ' + (data.user_id || "—") + "</span>" +
+      '<span class="tag">email: ' + (data.email_id || "—") + "</span>" +
+      '<span class="tag">roll no: ' + (data.college_roll_number || "—") + "</span>" +
+      "</div>";
+    resultsEl.appendChild(idPanel);
+
+    // Summary panel
+    const summary = data.summary || {};
+    const summaryPanel = document.createElement("div");
+    summaryPanel.className = "panel";
+    summaryPanel.innerHTML =
+      '<div class="section-title">Summary</div>' +
+      '<div class="summary-grid">' +
+      '<div class="summary-card"><div class="num">' + (summary.total_trees ?? "—") + '</div><div class="label">Total Trees</div></div>' +
+      '<div class="summary-card"><div class="num">' + (summary.total_cycles ?? "—") + '</div><div class="label">Total Cycles</div></div>' +
+      '<div class="summary-card"><div class="num">' + (summary.largest_tree_root ?? "—") + '</div><div class="label">Largest Tree Root</div></div>' +
+      "</div>";
+    resultsEl.appendChild(summaryPanel);
+
+    // Hierarchies panel
+    const hierPanel = document.createElement("div");
+    hierPanel.className = "panel";
+    const hierTitle = document.createElement("div");
+    hierTitle.className = "section-title";
+    hierTitle.textContent = "Hierarchies";
+    hierPanel.appendChild(hierTitle);
+
+    (data.hierarchies || []).forEach((h) => {
+      const card = document.createElement("div");
+      card.className = "tree-card" + (h.has_cycle ? " cycle" : "");
+
+      const tag = document.createElement("span");
+      tag.className = "root-tag";
+      tag.textContent = "root: " + h.root;
+      card.appendChild(tag);
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = h.has_cycle
+        ? "Cycle detected — no tree structure"
+        : "Depth: " + h.depth;
+      card.appendChild(meta);
+
+      if (!h.has_cycle && h.tree && h.tree[h.root]) {
+        const ul = document.createElement("ul");
+        ul.className = "tree";
+        ul.appendChild(renderTree(h.root, h.tree[h.root]));
+        card.appendChild(ul);
+      }
+
+      hierPanel.appendChild(card);
+    });
+    resultsEl.appendChild(hierPanel);
+
+    // Invalid / duplicate panel
+    const extraPanel = document.createElement("div");
+    extraPanel.className = "panel";
+    extraPanel.innerHTML = '<div class="section-title">Invalid &amp; Duplicate Entries</div>';
+
+    const tagList = document.createElement("div");
+    tagList.className = "tag-list";
+    (data.invalid_entries || []).forEach((entry) => {
+      const t = document.createElement("span");
+      t.className = "tag invalid";
+      t.textContent = "invalid: " + JSON.stringify(entry);
+      tagList.appendChild(t);
+    });
+    (data.duplicate_edges || []).forEach((entry) => {
+      const t = document.createElement("span");
+      t.className = "tag dup";
+      t.textContent = "duplicate: " + entry;
+      tagList.appendChild(t);
+    });
+    if (!tagList.children.length) {
+      const t = document.createElement("span");
+      t.className = "tag";
+      t.textContent = "none";
+      tagList.appendChild(t);
+    }
+    extraPanel.appendChild(tagList);
+    resultsEl.appendChild(extraPanel);
+
+    // Raw JSON (collapsed)
+    const rawDetails = document.createElement("details");
+    rawDetails.innerHTML =
+      "<summary>View raw JSON response</summary><pre class=\"raw\">" +
+      JSON.stringify(data, null, 2).replace(/</g, "&lt;") +
+      "</pre>";
+    resultsEl.appendChild(rawDetails);
+  }
+
+  async function submit() {
+    statusEl.textContent = "";
+    statusEl.classList.remove("error");
+    resultsEl.innerHTML = "";
+
+    let parsed;
+    try {
+      parsed = parseInput(inputEl.value);
+    } catch (e) {
+      statusEl.textContent = "Could not parse input. Use a JSON array or comma-separated values.";
+      statusEl.classList.add("error");
+      return;
+    }
+
+    submitBtn.disabled = true;
+    statusEl.textContent = "Calling /bfhl …";
+
+    try {
+      const res = await fetch("/bfhl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: parsed }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || ("Request failed with status " + res.status));
+      }
+
+      const json = await res.json();
+      statusEl.textContent = "Done.";
+      renderResults(json);
+    } catch (err) {
+      statusEl.textContent = "Error: " + err.message;
+      statusEl.classList.add("error");
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }
+
+  submitBtn.addEventListener("click", submit);
+</script>
+</body>
+</html>
